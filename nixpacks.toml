@@ -1,5 +1,5 @@
 [phases.setup]
-nixPkgs = ["chromium", "nss", "nspr", "atk", "cups", "libgbm", "expat", "dbus", "pango", "cairo", "glib", "gtk3"]
+nixPkgs = ["chromium", "glib", "nss", "nspr", "atk", "at-spi2-atk", "cups", "libdrm", "libgbm", "expat", "dbus", "pango", "cairo", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "libxkbcommon", "gtk3", "alsa-lib"]
 
 [phases.build]
-cmds = ["npm install", "npx playwright install chromium"]
+cmds = ["npm install", "npx playwright install chromium --with-deps"]
