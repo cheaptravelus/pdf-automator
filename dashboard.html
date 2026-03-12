@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PDF Upload Automator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #2a2a3a;
+    --accent: #00e5a0;
+    --accent2: #7c6fff;
+    --warn: #ff6b4a;
+    --text: #e8e8f0;
+    --muted: #5a5a7a;
+    --success: #00c97a;
+    --pending: #ffc53d;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 16px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+
+  .status-dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+  /* Stats row */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card:hover { border-color: var(--accent); }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .stat-card:hover::after { opacity: 1; }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.warn { color: var(--warn); }
+  .stat-value.purple { color: var(--accent2); }
+
+  /* Main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: rgba(0,229,160,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,160,0.2);
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    margin: 20px;
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    background: rgba(0,229,160,0.01);
+  }
+
+  .drop-zone:hover,
+  .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,160,0.04);
+    transform: scale(1.01);
+  }
+
+  .drop-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+    display: block;
+    filter: grayscale(0.5);
+    transition: filter 0.3s, transform 0.3s;
+  }
+
+  .drop-zone:hover .drop-icon {
+    filter: grayscale(0);
+    transform: translateY(-4px);
+  }
+
+  .drop-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .drop-sub {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .drop-sub span {
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  #file-input { display: none; }
+
+  /* File list */
+  .file-queue {
+    margin: 0 20px 20px;
+    max-height: 260px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .file-queue::-webkit-scrollbar { width: 4px; }
+  .file-queue::-webkit-scrollbar-track { background: transparent; }
+  .file-queue::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .file-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .file-pdf-icon {
+    width: 32px; height: 32px;
+    background: rgba(255,107,74,0.1);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    color: var(--warn);
+  }
+
+  .file-info { flex: 1; min-width: 0; }
+
+  .file-name {
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 2px;
+  }
+
+  .file-size { font-size: 11px; color: var(--muted); }
+
+  .file-remove {
+    width: 24px; height: 24px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .file-remove:hover { background: rgba(255,107,74,0.1); color: var(--warn); }
+
+  /* API Config */
+  .api-section {
+    margin: 0 20px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .api-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+  }
+
+  .api-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .api-input:focus { border-color: var(--accent); }
+  .api-input::placeholder { color: var(--muted); }
+
+  /* Upload button */
+  .upload-btn {
+    margin: 0 20px 20px;
+    width: calc(100% - 40px);
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), #00b87a);
+    color: #000;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,229,160,0.3);
+  }
+
+  .upload-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .upload-btn::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 0; height: 0;
+    background: rgba(255,255,255,0.2);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: width 0.4s, height 0.4s;
+  }
+
+  .upload-btn:active::after { width: 300px; height: 300px; }
+
+  /* Progress */
+  .progress-section {
+    margin: 0 20px 20px;
+    display: none;
+  }
+
+  .progress-section.visible { display: block; }
+
+  .progress-track {
+    background: var(--surface);
+    border-radius: 100px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 100px;
+    width: 0%;
+    transition: width 0.4s ease;
+    position: relative;
+  }
+
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 20px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4));
+    animation: shimmer 1s infinite;
+  }
+
+  @keyframes shimmer {
+    0% { opacity: 0; }
+    50% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .progress-text {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Results panel */
+  .results-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .table-controls {
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-box {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--muted); }
+
+  .export-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .export-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Table */
+  .table-wrap {
+    overflow-x: auto;
+    min-height: 300px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead th {
+    padding: 12px 20px;
+    text-align: left;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: rgba(0,229,160,0.03); }
+
+  tbody td {
+    padding: 14px 20px;
+    color: var(--text);
+    vertical-align: middle;
+  }
+
+  .td-filename {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .file-icon-sm {
+    width: 28px; height: 28px;
+    background: rgba(255,107,74,0.1);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    color: var(--warn);
+    flex-shrink: 0;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .status-pill.pending {
+    background: rgba(255,197,61,0.1);
+    color: var(--pending);
+    border: 1px solid rgba(255,197,61,0.2);
+  }
+
+  .status-pill.processing {
+    background: rgba(124,111,255,0.1);
+    color: var(--accent2);
+    border: 1px solid rgba(124,111,255,0.2);
+  }
+
+  .status-pill.success {
+    background: rgba(0,201,122,0.1);
+    color: var(--success);
+    border: 1px solid rgba(0,201,122,0.2);
+  }
+
+  .status-pill.error {
+    background: rgba(255,107,74,0.1);
+    color: var(--warn);
+    border: 1px solid rgba(255,107,74,0.2);
+  }
+
+  .status-dot-sm {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .status-pill.processing .status-dot-sm {
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .link-cell a {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 11px;
+    max-width: 180px;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+  }
+
+  .link-cell a:hover { opacity: 0.7; text-decoration: underline; }
+
+  .link-cell .no-link { color: var(--muted); font-size: 11px; }
+
+  .timestamp { color: var(--muted); font-size: 11px; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.3;
+  }
+
+  .empty-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+    opacity: 0.4;
+  }
+
+  .empty-sub { font-size: 12px; opacity: 0.5; }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 100;
+  }
+
+  .toast {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    animation: toastIn 0.3s ease;
+    min-width: 260px;
+  }
+
+  .toast.success { border-color: rgba(0,201,122,0.3); }
+  .toast.error { border-color: rgba(255,107,74,0.3); }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Responsive */
+  @media (max-width: 860px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📄</div>
+      <div>
+        <div class="logo-text">PDF Automator</div>
+        <div class="logo-sub">tlajomulco upload bot</div>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="conn-dot"></div>
+      <span id="conn-label">Checking backend...</span>
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Total Queued</div>
+      <div class="stat-value" id="stat-total">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Completed</div>
+      <div class="stat-value accent" id="stat-done">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Processing</div>
+      <div class="stat-value purple" id="stat-proc">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Errors</div>
+      <div class="stat-value warn" id="stat-err">0</div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+
+    <!-- Left Panel: Upload -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Upload Files</div>
+        <div class="badge">PDF Only</div>
+      </div>
+
+      <!-- Drop Zone -->
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".pdf" multiple />
+        <span class="drop-icon">📂</span>
+        <div class="drop-title">Drop PDFs here</div>
+        <div class="drop-sub">Bulk upload supported · <span onclick="document.getElementById('file-input').click()">Browse files</span></div>
+      </div>
+
+      <!-- File Queue -->
+      <div class="file-queue" id="file-queue"></div>
+
+      <!-- API URL Config -->
+      <div class="api-section">
+        <div class="api-label">Backend API URL</div>
+        <input type="text" class="api-input" id="api-url"
+          value="http://localhost:3000"
+          placeholder="https://your-app.railway.app" />
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-section" id="progress-section">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-text">
+          <span id="progress-label">Uploading...</span>
+          <span id="progress-pct">0%</span>
+        </div>
+      </div>
+
+      <!-- Upload Button -->
+      <button class="upload-btn" id="upload-btn" onclick="startUpload()" disabled>
+        ⚡ Start Upload
+      </button>
+    </div>
+
+    <!-- Right Panel: Results -->
+    <div class="panel results-panel">
+      <div class="panel-header">
+        <div class="panel-title">Results</div>
+        <div style="display:flex;gap:8px;">
+          <button class="export-btn" onclick="exportCSV()">↓ CSV</button>
+          <button class="export-btn" onclick="exportExcel()">↓ Excel</button>
+        </div>
+      </div>
+
+      <div class="table-controls">
+        <input type="text" class="search-box" placeholder="🔍  Search files..." oninput="filterTable(this.value)" />
+      </div>
+
+      <div class="table-wrap">
+        <table id="results-table">
+          <thead>
+            <tr>
+              <th>File Name</th>
+              <th>Status</th>
+              <th>Generated Link</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="results-body">
+            <tr>
+              <td colspan="4">
+                <div class="empty-state">
+                  <div class="empty-icon">📋</div>
+                  <div class="empty-title">No uploads yet</div>
+                  <div class="empty-sub">Add PDFs and click Start Upload</div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+  // === STATE ===
+  let files = [];
+  let results = [];
+  let isUploading = false;
+
+  // === BACKEND HEALTH CHECK ===
+  async function checkBackend() {
+    const url = document.getElementById('api-url').value.trim();
+    try {
+      const r = await fetch(`${url}/health`, { signal: AbortSignal.timeout(4000) });
+      if (r.ok) {
+        document.getElementById('conn-dot').classList.add('connected');
+        document.getElementById('conn-label').textContent = 'Backend connected';
+      } else { throw new Error(); }
+    } catch {
+      document.getElementById('conn-dot').classList.remove('connected');
+      document.getElementById('conn-label').textContent = 'Backend offline';
+    }
+  }
+  checkBackend();
+  setInterval(checkBackend, 15000);
+  document.getElementById('api-url').addEventListener('change', checkBackend);
+
+  // === DRAG & DROP ===
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'SPAN') fileInput.click();
+  });
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const dropped = [...e.dataTransfer.files].filter(f => f.type === 'application/pdf');
+    addFiles(dropped);
+  });
+
+  fileInput.addEventListener('change', () => {
+    addFiles([...fileInput.files]);
+    fileInput.value = '';
+  });
+
+  function addFiles(newFiles) {
+    newFiles.forEach(f => {
+      if (!files.find(x => x.name === f.name && x.size === f.size)) {
+        files.push(f);
+      }
+    });
+    renderQueue();
+    updateStats();
+    document.getElementById('upload-btn').disabled = files.length === 0 || isUploading;
+  }
+
+  function removeFile(idx) {
+    files.splice(idx, 1);
+    renderQueue();
+    updateStats();
+    document.getElementById('upload-btn').disabled = files.length === 0 || isUploading;
+  }
+
+  function renderQueue() {
+    const q = document.getElementById('file-queue');
+    if (files.length === 0) { q.innerHTML = ''; return; }
+    q.innerHTML = files.map((f, i) => `
+      <div class="file-item">
+        <div class="file-pdf-icon">PDF</div>
+        <div class="file-info">
+          <div class="file-name">${f.name}</div>
+          <div class="file-size">${formatBytes(f.size)}</div>
+        </div>
+        <button class="file-remove" onclick="removeFile(${i})" title="Remove">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1048576).toFixed(1) + ' MB';
+  }
+
+  // === UPLOAD ===
+  async function startUpload() {
+    if (files.length === 0 || isUploading) return;
+    isUploading = true;
+    document.getElementById('upload-btn').disabled = true;
+
+    const baseUrl = document.getElementById('api-url').value.trim();
+    const progSection = document.getElementById('progress-section');
+    const progFill = document.getElementById('progress-fill');
+    const progLabel = document.getElementById('progress-label');
+    const progPct = document.getElementById('progress-pct');
+
+    progSection.classList.add('visible');
+
+    // Add all files to results as pending
+    const batch = [...files];
+    batch.forEach(f => {
+      results.push({ name: f.name, status: 'pending', link: null, ts: new Date() });
+    });
+    files = [];
+    renderQueue();
+    renderTable();
+    updateStats();
+
+    for (let i = 0; i < batch.length; i++) {
+      const f = batch[i];
+      const resultIdx = results.findIndex(r => r.name === f.name && r.status === 'pending');
+
+      // Update status to processing
+      results[resultIdx].status = 'processing';
+      renderTable();
+      updateStats();
+
+      const pct = Math.round((i / batch.length) * 100);
+      progFill.style.width = pct + '%';
+      progPct.textContent = pct + '%';
+      progLabel.textContent = `Uploading ${i+1}/${batch.length}: ${f.name}`;
+
+      try {
+        const formData = new FormData();
+        formData.append('pdf', f);
+
+        const res = await fetch(`${baseUrl}/upload`, {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        results[resultIdx].status = 'success';
+        results[resultIdx].link = data.link || data.url || null;
+        results[resultIdx].ts = new Date();
+        showToast(`✓ ${f.name} uploaded`, 'success');
+      } catch (err) {
+        results[resultIdx].status = 'error';
+        results[resultIdx].error = err.message;
+        results[resultIdx].ts = new Date();
+        showToast(`✗ ${f.name}: ${err.message}`, 'error');
+      }
+
+      renderTable();
+      updateStats();
+    }
+
+    progFill.style.width = '100%';
+    progPct.textContent = '100%';
+    progLabel.textContent = 'Done!';
+    setTimeout(() => progSection.classList.remove('visible'), 2000);
+
+    isUploading = false;
+    document.getElementById('upload-btn').disabled = false;
+    document.getElementById('upload-btn').textContent = '⚡ Start Upload';
+  }
+
+  // === TABLE ===
+  function renderTable(filterStr = '') {
+    const tbody = document.getElementById('results-body');
+    const filtered = results.filter(r =>
+      r.name.toLowerCase().includes(filterStr.toLowerCase())
+    );
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-title">${results.length === 0 ? 'No uploads yet' : 'No matches'}</div>
+        <div class="empty-sub">${results.length === 0 ? 'Add PDFs and click Start Upload' : 'Try a different search'}</div>
+      </div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = [...filtered].reverse().map(r => `
+      <tr>
+        <td>
+          <div class="td-filename">
+            <div class="file-icon-sm">PDF</div>
+            <span>${r.name}</span>
+          </div>
+        </td>
+        <td>${statusPill(r.status)}</td>
+        <td class="link-cell">
+          ${r.link
+            ? `<a href="${r.link}" target="_blank" title="${r.link}">${r.link}</a>`
+            : `<span class="no-link">—</span>`}
+        </td>
+        <td class="timestamp">${formatTime(r.ts)}</td>
+      </tr>
+    `).join('');
+  }
+
+  function statusPill(s) {
+    const map = {
+      pending: ['pending', '●', 'Pending'],
+      processing: ['processing', '●', 'Processing'],
+      success: ['success', '●', 'Success'],
+      error: ['error', '●', 'Error']
+    };
+    const [cls, dot, label] = map[s] || map.pending;
+    return `<span class="status-pill ${cls}"><span class="status-dot-sm"></span>${label}</span>`;
+  }
+
+  function formatTime(d) {
+    if (!d) return '—';
+    return d.toLocaleTimeString('en-US', { hour12: false });
+  }
+
+  function filterTable(val) { renderTable(val); }
+
+  // === STATS ===
+  function updateStats() {
+    const total = files.length + results.length;
+    const done = results.filter(r => r.status === 'success').length;
+    const proc = results.filter(r => r.status === 'processing').length;
+    const err = results.filter(r => r.status === 'error').length;
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-done').textContent = done;
+    document.getElementById('stat-proc').textContent = proc;
+    document.getElementById('stat-err').textContent = err;
+  }
+
+  // === EXPORT ===
+  function exportCSV() {
+    if (results.length === 0) { showToast('No results to export', 'error'); return; }
+    const rows = [['File Name','Status','Generated Link','Timestamp']];
+    results.forEach(r => rows.push([r.name, r.status, r.link || '', r.ts ? r.ts.toISOString() : '']));
+    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    download('results.csv', 'text/csv', csv);
+    showToast('CSV exported ✓', 'success');
+  }
+
+  function exportExcel() {
+    if (results.length === 0) { showToast('No results to export', 'error'); return; }
+    // Simple HTML table as .xls (opens in Excel)
+    const rows = results.map(r => `<tr>
+      <td>${r.name}</td><td>${r.status}</td>
+      <td>${r.link || ''}</td><td>${r.ts ? r.ts.toISOString() : ''}</td>
+    </tr>`).join('');
+    const html = `<html><head><meta charset="utf-8"/></head><body>
+      <table><thead><tr><th>File Name</th><th>Status</th><th>Generated Link</th><th>Timestamp</th></tr></thead>
+      <tbody>${rows}</tbody></table></body></html>`;
+    download('results.xls', 'application/vnd.ms-excel', html);
+    showToast('Excel exported ✓', 'success');
+  }
+
+  function download(name, mime, content) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+    a.download = name;
+    a.click();
+  }
+
+  // === TOAST ===
+  function showToast(msg, type = 'success') {
+    const container = document.getElementById('toasts');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.innerHTML = `<span>${type === 'success' ? '✓' : '✗'}</span><span>${msg}</span>`;
+    container.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.3s'; setTimeout(() => t.remove(), 300); }, 3500);
+  }
+</script>
+</body>
+</html>
